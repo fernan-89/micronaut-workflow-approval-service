@@ -19,13 +19,13 @@ shifts under a later policy edit. A single `REJECT` decision resolves the reques
 `APPROVED`. Client integration is synchronous HTTP, not an event — the caller reads the post-decision
 status in the same response (ADR-032).
 
-Built with Java 21 and Micronaut 4.4.2 on a strict Hexagonal Architecture and a fully reactive stack
+Built with Java 25 and Micronaut 5 on a strict Hexagonal Architecture and a fully reactive stack
 (Project Reactor, reactive MongoDB driver).
 
 ## Technology Stack
 
-* **Runtime:** Java 21 LTS
-* **Framework:** Micronaut 4.4.2 (AOT optimized, reflection-free DI and Serde)
+* **Runtime:** Java 25 LTS
+* **Framework:** Micronaut 5 (AOT optimized, reflection-free DI and Serde)
 * **Reactive Engine:** Project Reactor (Mono / Flux)
 * **Persistence:** Reactive MongoDB (`thinklab_workflow_approval_db`, collections `approval_policies` and `approval_requests`), BSON UUID standard representation, compound `(organisationId, name)` and `(organisationId, subjectType, subjectId)` indexes
 * **Events:** none — client integration is synchronous HTTP (ADR-032)
