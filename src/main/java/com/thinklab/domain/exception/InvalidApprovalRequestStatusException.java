@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: Indicates an illegal lifecycle transition or a decision-capture rule violation on
  * an {@link com.thinklab.domain.model.ApprovalRequest} (an illegal status for the action attempted, an
