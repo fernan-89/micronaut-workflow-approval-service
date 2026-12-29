@@ -10,10 +10,10 @@ import com.thinklab.domain.exception.ApprovalRequestNotFoundException;
 import com.thinklab.domain.model.ApprovalRequest;
 import com.thinklab.domain.model.ApprovalRequest.ApprovalAuditEntry;
 import com.thinklab.domain.model.ApprovalRequest.ApprovalStatus;
-import com.thinklab.domain.model.ApprovalRequest.Decision;
 import com.thinklab.domain.model.ApprovalRequest.DecisionOutcome;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalRequestDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalRequestDocument.ApprovalRequestPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -57,7 +57,7 @@ class ApprovalRequestMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_workflow_approval_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("approval_requests", ApprovalRequestDocument.class)).thenReturn(mongoCollection);
         lenient().when(mongoCollection.withCodecRegistry(any())).thenReturn(mongoCollection);
-        adapter = new ApprovalRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/thinklab_workflow_approval_db");
+        adapter = new ApprovalRequestMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_workflow_approval_db"));
 
         requestId = UUID.randomUUID();
         organisationId = UUID.randomUUID();
@@ -68,14 +68,12 @@ class ApprovalRequestMongoRepositoryAdapterTest {
     }
 
     @Test
-    @DisplayName("the database falls back to the default name when the URI has none")
-    void databaseFallback() {
-        lenient().when(mongoClient.getDatabase("thinklab_workflow_approval_db")).thenReturn(mongoDatabase);
-        ApprovalRequestMongoRepositoryAdapter fallbackAdapter = new ApprovalRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017");
+    @DisplayName("a create answers what it stored")
+    void createAnswersWhatItStored() {
         when(mongoCollection.insertOne(any(ApprovalRequestDocument.class)))
                 .thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
 
-        StepVerifier.create(fallbackAdapter.create(request)).expectNext(request).verifyComplete();
+        StepVerifier.create(adapter.create(request)).expectNext(request).verifyComplete();
     }
 
     @Test

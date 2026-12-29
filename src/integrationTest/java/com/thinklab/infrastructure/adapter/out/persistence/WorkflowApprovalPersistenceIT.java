@@ -1,7 +1,6 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
 import com.thinklab.kit.test.Containers;
-import com.mongodb.client.model.Filters;
 import com.mongodb.reactivestreams.client.MongoClient;
 import com.thinklab.domain.exception.ApprovalPolicyNotFoundException;
 import com.thinklab.domain.exception.ApprovalRequestNotFoundException;
@@ -10,7 +9,6 @@ import com.thinklab.domain.model.ApprovalRequest;
 import com.thinklab.domain.model.ApprovalStage;
 import com.thinklab.domain.model.ApprovalRequest.ApprovalAuditEntry;
 import com.thinklab.domain.model.ApprovalRequest.ApprovalStatus;
-import com.thinklab.domain.model.ApprovalRequest.Decision;
 import com.thinklab.domain.model.ApprovalRequest.DecisionOutcome;
 import com.thinklab.domain.repository.ApprovalPolicyRepository;
 import com.thinklab.domain.repository.ApprovalRequestRepository;
@@ -22,7 +20,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.List;
@@ -41,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The ApprovalPolicy and ApprovalRequest aggregates through their repositories against a real
  * MongoDB: every granular update, tenant-scoped filtering, not-found handling, the database taken
  * from {@code mongodb.uri}, and both compound indexes
- * {@link com.thinklab.infrastructure.adapter.out.persistence.repository.WorkflowApprovalIndexInitializer}
+ * the kit
  * creates at startup.
  */
 @MicronautTest(packages = "com.thinklab", transactional = false)

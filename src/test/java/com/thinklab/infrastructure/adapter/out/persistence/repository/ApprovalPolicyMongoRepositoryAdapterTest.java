@@ -11,6 +11,7 @@ import com.thinklab.domain.model.ApprovalStage;
 import com.thinklab.domain.model.ApprovalPolicy;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalPolicyDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalPolicyDocument.ApprovalPolicyPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -51,7 +52,7 @@ class ApprovalPolicyMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_workflow_approval_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("approval_policies", ApprovalPolicyDocument.class)).thenReturn(mongoCollection);
         lenient().when(mongoCollection.withCodecRegistry(any())).thenReturn(mongoCollection);
-        adapter = new ApprovalPolicyMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/thinklab_workflow_approval_db");
+        adapter = new ApprovalPolicyMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_workflow_approval_db"));
 
         policyId = UUID.randomUUID();
         organisationId = UUID.randomUUID();
@@ -59,14 +60,12 @@ class ApprovalPolicyMongoRepositoryAdapterTest {
     }
 
     @Test
-    @DisplayName("the database falls back to the default name when the URI has none")
-    void databaseFallback() {
-        lenient().when(mongoClient.getDatabase("thinklab_workflow_approval_db")).thenReturn(mongoDatabase);
-        ApprovalPolicyMongoRepositoryAdapter fallbackAdapter = new ApprovalPolicyMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017");
+    @DisplayName("a create answers what it stored")
+    void createAnswersWhatItStored() {
         when(mongoCollection.insertOne(any(ApprovalPolicyDocument.class)))
                 .thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
 
-        StepVerifier.create(fallbackAdapter.create(policy)).expectNext(policy).verifyComplete();
+        StepVerifier.create(adapter.create(policy)).expectNext(policy).verifyComplete();
     }
 
     @Test
