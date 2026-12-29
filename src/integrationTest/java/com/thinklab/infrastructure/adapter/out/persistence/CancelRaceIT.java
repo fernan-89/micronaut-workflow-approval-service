@@ -1,5 +1,6 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import com.thinklab.kit.test.Containers;
 import com.thinklab.application.dto.request.CaptureDecisionRequest;
 import com.thinklab.application.usecase.CancelApprovalRequestUseCase;
 import com.thinklab.application.usecase.CaptureDecisionUseCase;
@@ -38,7 +39,7 @@ class CancelRaceIT implements TestPropertyProvider {
 
     @Override
     public Map<String, String> getProperties() {
-        return Map.of("mongodb.uri", MongoContainer.uri(DATABASE));
+        return Map.of("mongodb.uri", Containers.mongoUri(DATABASE));
     }
 
     @Inject ApprovalRequestRepository requests;
