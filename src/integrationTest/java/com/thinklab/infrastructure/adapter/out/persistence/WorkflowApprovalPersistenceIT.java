@@ -1,5 +1,9 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import java.util.stream.Stream;
+import java.time.Duration;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import com.thinklab.kit.test.Containers;
 import com.mongodb.reactivestreams.client.MongoClient;
 import com.thinklab.domain.exception.ApprovalPolicyNotFoundException;
@@ -198,11 +202,11 @@ class WorkflowApprovalPersistenceIT implements TestPropertyProvider {
                 audit("CANCELLED", ApprovalStatus.PENDING, ApprovalStatus.CANCELLED)).block();
 
         assertEquals(Set.of(fromOrg.getId(), cancelled.getId()),
-                requestIds(requests.findAllByOrganisationId(organisation, null, null, null).collectList().block()));
+                requestIds(requests.findAllByOrganisationId(organisation, null, null, null, PageRequest.first()).flatMapIterable(Page::items).collectList().block()));
         assertEquals(Set.of(cancelled.getId()),
-                requestIds(requests.findAllByOrganisationId(organisation, null, null, ApprovalStatus.CANCELLED).collectList().block()));
+                requestIds(requests.findAllByOrganisationId(organisation, null, null, ApprovalStatus.CANCELLED, PageRequest.first()).flatMapIterable(Page::items).collectList().block()));
         assertEquals(Set.of(fromOrg.getId()),
-                requestIds(requests.findAllByOrganisationId(organisation, "ChangeRequest", fromOrg.getSubjectId(), null).collectList().block()));
+                requestIds(requests.findAllByOrganisationId(organisation, "ChangeRequest", fromOrg.getSubjectId(), null, PageRequest.first()).flatMapIterable(Page::items).collectList().block()));
     }
 
     @Test
@@ -253,9 +257,9 @@ class WorkflowApprovalPersistenceIT implements TestPropertyProvider {
                 UUID.randomUUID(), List.of(ApprovalStage.of(1, List.of(lead)), ApprovalStage.of(1, List.of(security))), EXECUTOR);
         requests.create(request).block();
 
-        assertEquals(Set.of(request.getId()), requestIds(requests.findPendingFor(organisation, lead).collectList().block()));
-        assertTrue(requests.findPendingFor(organisation, security).collectList().block().isEmpty());
-        assertTrue(requests.findPendingFor(UUID.randomUUID(), lead).collectList().block().isEmpty());
+        assertEquals(Set.of(request.getId()), requestIds(requests.findPendingFor(organisation, lead, PageRequest.first()).flatMapIterable(Page::items).collectList().block()));
+        assertTrue(requests.findPendingFor(organisation, security, PageRequest.first()).flatMapIterable(Page::items).collectList().block().isEmpty());
+        assertTrue(requests.findPendingFor(UUID.randomUUID(), lead, PageRequest.first()).flatMapIterable(Page::items).collectList().block().isEmpty());
 
         var first = request.captureDecision(lead, DecisionOutcome.APPROVE, "ok", EXECUTOR);
         requests.addDecision(request, request.getDecisions().get(0), first).block();
@@ -264,8 +268,8 @@ class WorkflowApprovalPersistenceIT implements TestPropertyProvider {
         assertEquals(1, found.getCurrentStage());
         assertEquals(2, found.getStages().size());
         assertEquals(ApprovalStatus.PENDING, found.getStatus());
-        assertTrue(requests.findPendingFor(organisation, lead).collectList().block().isEmpty());
-        assertEquals(Set.of(request.getId()), requestIds(requests.findPendingFor(organisation, security).collectList().block()));
+        assertTrue(requests.findPendingFor(organisation, lead, PageRequest.first()).flatMapIterable(Page::items).collectList().block().isEmpty());
+        assertEquals(Set.of(request.getId()), requestIds(requests.findPendingFor(organisation, security, PageRequest.first()).flatMapIterable(Page::items).collectList().block()));
     }
 
     @Test
@@ -298,5 +302,37 @@ class WorkflowApprovalPersistenceIT implements TestPropertyProvider {
 
         assertTrue(indexes.stream().anyMatch(index -> new Document("organisationId", 1).append("status", 1).append("eligibleApproverIds", 1)
                 .equals(index.get("key", Document.class))), () -> "approval_requests: " + indexes);
+    }
+
+    @Test
+    @DisplayName("the list comes in parts, newest first: what is created in between repeats nothing and leaves nothing out")
+    void approvalRequestsInParts() {
+        UUID organisation = UUID.randomUUID();
+        List<UUID> stored = Flux.range(0, 5).delayElements(Duration.ofMillis(5)).concatMap(i -> requests.create(newRequest(organisation, UUID.randomUUID(), UUID.randomUUID()))).map(ApprovalRequest::getId).collectList().block();
+
+        Page<ApprovalRequest> first = requests.findAllByOrganisationId(organisation, null, null, null, PageRequest.of(2, null)).block();
+        requests.create(newRequest(organisation, UUID.randomUUID(), UUID.randomUUID())).block();
+        Page<ApprovalRequest> second = requests.findAllByOrganisationId(organisation, null, null, null, PageRequest.of(2, first.next())).block();
+        Page<ApprovalRequest> last = requests.findAllByOrganisationId(organisation, null, null, null, PageRequest.of(2, second.next())).block();
+
+        List<UUID> read = Stream.of(first, second, last).flatMap(part -> part.items().stream()).map(ApprovalRequest::getId).toList();
+        assertEquals(stored.reversed(), read);
+        assertNull(last.next());
+    }
+
+    @Test
+    @DisplayName("the inbox comes in parts, oldest first")
+    void inboxInParts() {
+        UUID organisation = UUID.randomUUID();
+        UUID approver = UUID.randomUUID();
+        List<UUID> stored = Flux.range(0, 5).delayElements(Duration.ofMillis(5)).concatMap(i -> requests.create(newRequest(organisation, UUID.randomUUID(), approver))).map(ApprovalRequest::getId).collectList().block();
+
+        Page<ApprovalRequest> first = requests.findPendingFor(organisation, approver, PageRequest.of(2, null)).block();
+        Page<ApprovalRequest> second = requests.findPendingFor(organisation, approver, PageRequest.of(2, first.next())).block();
+        Page<ApprovalRequest> last = requests.findPendingFor(organisation, approver, PageRequest.of(2, second.next())).block();
+
+        List<UUID> read = Stream.of(first, second, last).flatMap(part -> part.items().stream()).map(ApprovalRequest::getId).toList();
+        assertEquals(stored, read);
+        assertNull(last.next());
     }
 }

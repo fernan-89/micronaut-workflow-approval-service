@@ -18,7 +18,10 @@ import com.thinklab.application.usecase.RetrievePoliciesUseCase;
 import com.thinklab.application.usecase.RetrievePolicyUseCase;
 import com.thinklab.application.usecase.UpdatePolicyUseCase;
 import com.thinklab.domain.model.ApprovalRequest.ApprovalStatus;
+import com.thinklab.kit.page.PageRequest;
+import com.thinklab.kit.web.PageResponse;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.annotation.Body;
 import io.micronaut.http.annotation.Controller;
@@ -137,18 +140,22 @@ public class WorkflowApprovalController {
     }
 
     /**
-     * Behavior Qualifier: {@code retrieve} (collection). Filterable by {@code subjectType}/{@code subjectId}/{@code status}. With
-     * {@code pendingFor} it is that approver's inbox (the other filters then do not apply): what they can decide on now, oldest first.
+     * Behavior Qualifier: {@code retrieve} (collection). Filterable by {@code subjectType}/{@code subjectId}/{@code status}. With {@code
+     * pendingFor} it is that approver's inbox (the other filters then do not apply): what they can decide on now, oldest first. Newest first,
+     * {@code limit} at a time (100, at most 500), with the next part in the {@code Link} header (kit ADR-018).
      */
     @Get("/retrieve")
-    public Mono<List<ApprovalRequestResponse>> retrieveAll(
+    public Mono<HttpResponse<List<ApprovalRequestResponse>>> retrieveAll(
+            HttpRequest<?> request,
             @Header(TENANT_HEADER) @NotBlank String tenantId,
             @QueryValue @Nullable String subjectType,
             @QueryValue @Nullable UUID subjectId,
             @QueryValue @Nullable ApprovalStatus status,
-            @QueryValue @Nullable UUID pendingFor
+            @QueryValue @Nullable UUID pendingFor,
+            @QueryValue @Nullable Integer limit,
+            @QueryValue @Nullable String cursor
     ) {
-        return Mono.defer(() -> retrieveApprovalRequestsUseCase.execute(UUID.fromString(tenantId), subjectType, subjectId, status, pendingFor).collectList());
+        return Mono.defer(() -> retrieveApprovalRequestsUseCase.execute(UUID.fromString(tenantId), subjectType, subjectId, status, pendingFor, PageRequest.of(limit, cursor))).map(page -> PageResponse.of(request, page));
     }
 
     /** Behavior Qualifier: {@code decision/capture}. One approver's vote; resolves the request synchronously when quorum/veto is reached. */

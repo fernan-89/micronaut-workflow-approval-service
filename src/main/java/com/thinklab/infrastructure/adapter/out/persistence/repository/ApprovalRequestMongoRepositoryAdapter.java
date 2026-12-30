@@ -14,10 +14,13 @@ import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalReques
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalRequestDocument.AuditEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalRequestDocument.ApprovalRequestPersistenceMapper;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalRequestDocument.DecisionDocument;
+import com.thinklab.kit.data.ListOrder;
+import com.thinklab.kit.data.MongoPages;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
 import org.bson.conversions.Bson;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -30,6 +33,8 @@ import java.util.UUID;
 public class ApprovalRequestMongoRepositoryAdapter implements ApprovalRequestRepository {
 
     static final String COLLECTION_NAME = "approval_requests";
+    static final ListOrder<ApprovalRequestDocument> NEWEST_FIRST = ListOrder.descending("createdAt", ApprovalRequestDocument::getCreatedAt, ApprovalRequestDocument::getId);
+    static final ListOrder<ApprovalRequestDocument> OLDEST_FIRST = ListOrder.ascending("createdAt", ApprovalRequestDocument::getCreatedAt, ApprovalRequestDocument::getId);
     private static final String FIELD_ID = "_id";
     private static final String FIELD_UPDATED_AT = "updatedAt";
     private static final String FIELD_AUDIT_TRAIL = "auditTrail";
@@ -57,7 +62,7 @@ public class ApprovalRequestMongoRepositoryAdapter implements ApprovalRequestRep
     }
 
     @Override
-    public Flux<ApprovalRequest> findAllByOrganisationId(UUID organisationId, String subjectType, UUID subjectId, ApprovalStatus status) {
+    public Mono<Page<ApprovalRequest>> findAllByOrganisationId(UUID organisationId, String subjectType, UUID subjectId, ApprovalStatus status, PageRequest part) {
         List<Bson> filters = new ArrayList<>();
         filters.add(Filters.eq("organisationId", organisationId));
         if (subjectType != null) {
@@ -70,8 +75,7 @@ public class ApprovalRequestMongoRepositoryAdapter implements ApprovalRequestRep
             filters.add(Filters.eq("status", status.name()));
         }
 
-        return Flux.from(getCollection().find(Filters.and(filters)))
-                .map(ApprovalRequestPersistenceMapper::toDomain);
+        return MongoPages.read(getCollection(), Filters.and(filters), NEWEST_FIRST, part, FIELD_AUDIT_TRAIL).map(page -> page.map(ApprovalRequestPersistenceMapper::toDomain));
     }
 
     @Override
@@ -97,10 +101,10 @@ public class ApprovalRequestMongoRepositoryAdapter implements ApprovalRequestRep
     }
 
     @Override
-    public Flux<ApprovalRequest> findPendingFor(UUID organisationId, UUID approverId) {
+    public Mono<Page<ApprovalRequest>> findPendingFor(UUID organisationId, UUID approverId, PageRequest part) {
         Bson filter = Filters.and(Filters.eq("organisationId", organisationId), Filters.eq("status", ApprovalStatus.PENDING.name()),
                 Filters.eq("eligibleApproverIds", approverId), Filters.ne("decisions.approverId", approverId));
-        return Flux.from(getCollection().find(filter)).map(ApprovalRequestPersistenceMapper::toDomain);
+        return MongoPages.read(getCollection(), filter, OLDEST_FIRST, part, FIELD_AUDIT_TRAIL).map(page -> page.map(ApprovalRequestPersistenceMapper::toDomain));
     }
 
     @Override

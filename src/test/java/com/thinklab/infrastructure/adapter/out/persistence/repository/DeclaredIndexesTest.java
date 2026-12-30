@@ -33,7 +33,7 @@ class DeclaredIndexesTest {
         ApprovalRequestIndexes declared = new ApprovalRequestIndexes();
 
         assertEquals(ApprovalRequestMongoRepositoryAdapter.COLLECTION_NAME, declared.collection());
-        assertEquals(List.of("organisationId_1_subjectType_1_subjectId_1", "organisationId_1_status_1_eligibleApproverIds_1"), names(declared, index -> true));
+        assertEquals(List.of("organisationId_1_subjectType_1_subjectId_1", "organisationId_1_status_1_eligibleApproverIds_1", "organisationId_1_createdAt_-1__id_-1"), names(declared, index -> true));
         assertEquals(List.of(), names(declared, index -> index.getOptions().isUnique()));
     }
 }

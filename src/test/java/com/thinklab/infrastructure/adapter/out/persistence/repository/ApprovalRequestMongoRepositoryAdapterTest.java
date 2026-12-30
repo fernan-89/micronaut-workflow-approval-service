@@ -14,6 +14,8 @@ import com.thinklab.domain.model.ApprovalRequest.DecisionOutcome;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalRequestDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalRequestDocument.ApprovalRequestPersistenceMapper;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -31,6 +33,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
@@ -88,7 +91,7 @@ class ApprovalRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findById maps the found document back to the domain aggregate")
     void findById() {
-        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         when(publisher.first()).thenReturn(publisher);
         doAnswer(invocation -> {
@@ -105,7 +108,7 @@ class ApprovalRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findAllByOrganisationId applies the optional subjectType/subjectId/status filters")
     void findAllByOrganisationId() {
-        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         doAnswer(invocation -> {
             org.reactivestreams.Subscriber<ApprovalRequestDocument> subscriber = invocation.getArgument(0);
@@ -113,9 +116,9 @@ class ApprovalRequestMongoRepositoryAdapterTest {
             return null;
         }).when(publisher).subscribe(any());
 
-        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, "ChangeRequest", UUID.randomUUID(), ApprovalStatus.PENDING))
+        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, "ChangeRequest", UUID.randomUUID(), ApprovalStatus.PENDING, PageRequest.first()).flatMapIterable(Page::items))
                 .expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, null, null, null)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, null, null, null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
     }
 
     @Test
@@ -169,7 +172,7 @@ class ApprovalRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findPendingFor searches the PENDING requests whose current stage lists the approver and which they have not decided")
     void findPendingFor() {
-        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         doAnswer(invocation -> {
             org.reactivestreams.Subscriber<ApprovalRequestDocument> subscriber = invocation.getArgument(0);
@@ -177,6 +180,6 @@ class ApprovalRequestMongoRepositoryAdapterTest {
             return null;
         }).when(publisher).subscribe(any());
 
-        StepVerifier.create(adapter.findPendingFor(organisationId, approverA)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findPendingFor(organisationId, approverA, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
     }
 }

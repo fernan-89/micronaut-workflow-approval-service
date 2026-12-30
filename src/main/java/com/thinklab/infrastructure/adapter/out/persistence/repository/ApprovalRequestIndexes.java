@@ -26,6 +26,7 @@ public class ApprovalRequestIndexes implements DeclaredIndexes {
                 new IndexModel(Indexes.ascending("organisationId", "subjectType", "subjectId"),
                         new IndexOptions().name("organisationId_1_subjectType_1_subjectId_1")),
                 new IndexModel(Indexes.ascending("organisationId", "status", "eligibleApproverIds"),
-                        new IndexOptions().name("organisationId_1_status_1_eligibleApproverIds_1")));
+                        new IndexOptions().name("organisationId_1_status_1_eligibleApproverIds_1")),
+                ApprovalRequestMongoRepositoryAdapter.NEWEST_FIRST.index("organisationId"));
     }
 }
