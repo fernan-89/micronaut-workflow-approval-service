@@ -10,10 +10,12 @@ import com.thinklab.domain.exception.ApprovalRequestNotFoundException;
 import com.thinklab.domain.model.ApprovalRequest;
 import com.thinklab.domain.model.ApprovalRequest.ApprovalAuditEntry;
 import com.thinklab.domain.model.ApprovalRequest.ApprovalStatus;
-import com.thinklab.domain.model.ApprovalRequest.Decision;
 import com.thinklab.domain.model.ApprovalRequest.DecisionOutcome;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalRequestDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalRequestDocument.ApprovalRequestPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -31,6 +33,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
@@ -57,7 +60,7 @@ class ApprovalRequestMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_workflow_approval_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("approval_requests", ApprovalRequestDocument.class)).thenReturn(mongoCollection);
         lenient().when(mongoCollection.withCodecRegistry(any())).thenReturn(mongoCollection);
-        adapter = new ApprovalRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/thinklab_workflow_approval_db");
+        adapter = new ApprovalRequestMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_workflow_approval_db"));
 
         requestId = UUID.randomUUID();
         organisationId = UUID.randomUUID();
@@ -68,14 +71,12 @@ class ApprovalRequestMongoRepositoryAdapterTest {
     }
 
     @Test
-    @DisplayName("the database falls back to the default name when the URI has none")
-    void databaseFallback() {
-        lenient().when(mongoClient.getDatabase("thinklab_workflow_approval_db")).thenReturn(mongoDatabase);
-        ApprovalRequestMongoRepositoryAdapter fallbackAdapter = new ApprovalRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017");
+    @DisplayName("a create answers what it stored")
+    void createAnswersWhatItStored() {
         when(mongoCollection.insertOne(any(ApprovalRequestDocument.class)))
                 .thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
 
-        StepVerifier.create(fallbackAdapter.create(request)).expectNext(request).verifyComplete();
+        StepVerifier.create(adapter.create(request)).expectNext(request).verifyComplete();
     }
 
     @Test
@@ -90,7 +91,7 @@ class ApprovalRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findById maps the found document back to the domain aggregate")
     void findById() {
-        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         when(publisher.first()).thenReturn(publisher);
         doAnswer(invocation -> {
@@ -107,7 +108,7 @@ class ApprovalRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findAllByOrganisationId applies the optional subjectType/subjectId/status filters")
     void findAllByOrganisationId() {
-        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         doAnswer(invocation -> {
             org.reactivestreams.Subscriber<ApprovalRequestDocument> subscriber = invocation.getArgument(0);
@@ -115,9 +116,9 @@ class ApprovalRequestMongoRepositoryAdapterTest {
             return null;
         }).when(publisher).subscribe(any());
 
-        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, "ChangeRequest", UUID.randomUUID(), ApprovalStatus.PENDING))
+        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, "ChangeRequest", UUID.randomUUID(), ApprovalStatus.PENDING, PageRequest.first()).flatMapIterable(Page::items))
                 .expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, null, null, null)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, null, null, null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
     }
 
     @Test
@@ -171,7 +172,7 @@ class ApprovalRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findPendingFor searches the PENDING requests whose current stage lists the approver and which they have not decided")
     void findPendingFor() {
-        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ApprovalRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         doAnswer(invocation -> {
             org.reactivestreams.Subscriber<ApprovalRequestDocument> subscriber = invocation.getArgument(0);
@@ -179,6 +180,6 @@ class ApprovalRequestMongoRepositoryAdapterTest {
             return null;
         }).when(publisher).subscribe(any());
 
-        StepVerifier.create(adapter.findPendingFor(organisationId, approverA)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findPendingFor(organisationId, approverA, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
     }
 }

@@ -18,6 +18,9 @@ import com.thinklab.application.usecase.RetrievePoliciesUseCase;
 import com.thinklab.application.usecase.RetrievePolicyUseCase;
 import com.thinklab.application.usecase.UpdatePolicyUseCase;
 import com.thinklab.domain.model.ApprovalRequest.DecisionOutcome;
+import com.thinklab.kit.page.Page;
+import io.micronaut.http.HttpRequest;
+import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -132,9 +135,9 @@ class WorkflowApprovalControllerTest {
     @Test
     @DisplayName("retrieve delegates with the optional subjectType/subjectId/status filters")
     void retrieveAll() {
-        when(retrieveApprovalRequestsUseCase.execute(any(), any(), any(), any(), any())).thenReturn(Flux.just(sampleRequestResponse()));
+        when(retrieveApprovalRequestsUseCase.execute(any(), any(), any(), any(), any(), any())).thenReturn(Mono.just(new Page<>(List.of(sampleRequestResponse()), null)));
 
-        var result = controller.retrieveAll(TENANT, null, null, null, null).block();
+        var result = controller.retrieveAll(HttpRequest.GET("/"), TENANT, null, null, null, null, null, null).map(HttpResponse::body).block();
         assertEquals(1, result.size());
     }
 
@@ -171,9 +174,9 @@ class WorkflowApprovalControllerTest {
     @DisplayName("retrieve passes the pendingFor approver on to the use case (the inbox)")
     void retrieveInbox() {
         UUID approver = UUID.randomUUID();
-        when(retrieveApprovalRequestsUseCase.execute(any(), any(), any(), any(), eq(approver))).thenReturn(Flux.just(sampleRequestResponse()));
+        when(retrieveApprovalRequestsUseCase.execute(any(), any(), any(), any(), eq(approver), any())).thenReturn(Mono.just(new Page<>(List.of(sampleRequestResponse()), null)));
 
-        var result = controller.retrieveAll(TENANT, null, null, null, approver).block();
+        var result = controller.retrieveAll(HttpRequest.GET("/"), TENANT, null, null, null, approver, null, null).map(HttpResponse::body).block();
         assertEquals(1, result.size());
     }
 }

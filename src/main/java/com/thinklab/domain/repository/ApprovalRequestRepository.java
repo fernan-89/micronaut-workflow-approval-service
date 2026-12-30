@@ -4,7 +4,8 @@ import com.thinklab.domain.model.ApprovalRequest;
 import com.thinklab.domain.model.ApprovalRequest.ApprovalAuditEntry;
 import com.thinklab.domain.model.ApprovalRequest.ApprovalStatus;
 import com.thinklab.domain.model.ApprovalRequest.Decision;
-import reactor.core.publisher.Flux;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
@@ -26,8 +27,9 @@ public interface ApprovalRequestRepository {
     /**
      * Tenant-scoped listing, optionally filtered by the referenced subject and/or status - this is
      * how a client Service Domain looks up "the approval request for my ChangeRequest [id]".
+     * One part of the list, newest first, without the audit trail of each.
      */
-    Flux<ApprovalRequest> findAllByOrganisationId(UUID organisationId, String subjectType, UUID subjectId, ApprovalStatus status);
+    Mono<Page<ApprovalRequest>> findAllByOrganisationId(UUID organisationId, String subjectType, UUID subjectId, ApprovalStatus status, PageRequest part);
 
     /**
      * Persists the vote that was just captured on {@code updated} (the aggregate AFTER the decision): the vote, the new status, the
@@ -37,8 +39,11 @@ public interface ApprovalRequestRepository {
      */
     Mono<Void> addDecision(ApprovalRequest updated, Decision decision, ApprovalAuditEntry auditEntry);
 
-    /** The PENDING requests whose current stage lists {@code approverId} and that this approver has not decided on yet. */
-    Flux<ApprovalRequest> findPendingFor(UUID organisationId, UUID approverId);
+    /**
+     * The PENDING requests whose current stage lists {@code approverId} and that this approver has not decided on yet.
+     * One part of the list, oldest first, without the audit trail of each.
+     */
+    Mono<Page<ApprovalRequest>> findPendingFor(UUID organisationId, UUID approverId, PageRequest part);
 
     Mono<Void> updateStatus(UUID id, ApprovalStatus status, ApprovalAuditEntry auditEntry);
 }

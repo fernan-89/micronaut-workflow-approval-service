@@ -11,13 +11,14 @@ import com.thinklab.domain.model.ApprovalRequest.DecisionOutcome;
 import com.thinklab.domain.repository.ApprovalPolicyRepository;
 import com.thinklab.domain.repository.ApprovalRequestRepository;
 import com.thinklab.kit.domain.HashServicePort;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -117,11 +118,11 @@ class ApprovalRequestUseCaseTest {
     @Test
     @DisplayName("retrieveAll: delegates to the repository's tenant-scoped, optionally filtered query")
     void retrieveAll() {
-        when(requestRepository.findAllByOrganisationId(organisationId, "ChangeRequest", request.getSubjectId(), ApprovalStatus.PENDING))
-                .thenReturn(Flux.just(request));
+        when(requestRepository.findAllByOrganisationId(organisationId, "ChangeRequest", request.getSubjectId(), ApprovalStatus.PENDING, PageRequest.first()))
+                .thenReturn(Mono.just(new Page<>(List.of(request), null)));
         RetrieveApprovalRequestsUseCase useCase = new RetrieveApprovalRequestsUseCase(requestRepository);
 
-        StepVerifier.create(useCase.execute(organisationId, "ChangeRequest", request.getSubjectId(), ApprovalStatus.PENDING, null))
+        StepVerifier.create(useCase.execute(organisationId, "ChangeRequest", request.getSubjectId(), ApprovalStatus.PENDING, null, PageRequest.first()).flatMapIterable(Page::items))
                 .expectNextCount(1).verifyComplete();
     }
 
@@ -202,10 +203,10 @@ class ApprovalRequestUseCaseTest {
         var older = ApprovalRequest.createNew(UUID.randomUUID(), organisationId, "ChangeRequest", UUID.randomUUID(), UUID.randomUUID(), policy.getId(), 1, List.of(approverA), EXECUTOR);
         Thread.sleep(5);
         var newer = ApprovalRequest.createNew(UUID.randomUUID(), organisationId, "ChangeRequest", UUID.randomUUID(), UUID.randomUUID(), policy.getId(), 1, List.of(approverA), EXECUTOR);
-        when(requestRepository.findPendingFor(organisationId, approverA)).thenReturn(Flux.just(newer, older));
+        when(requestRepository.findPendingFor(organisationId, approverA, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(older, newer), null)));
         RetrieveApprovalRequestsUseCase useCase = new RetrieveApprovalRequestsUseCase(requestRepository);
 
-        StepVerifier.create(useCase.execute(organisationId, "Ignored", UUID.randomUUID(), ApprovalStatus.APPROVED, approverA))
+        StepVerifier.create(useCase.execute(organisationId, "Ignored", UUID.randomUUID(), ApprovalStatus.APPROVED, approverA, PageRequest.first()).flatMapIterable(Page::items))
                 .assertNext(response -> assertEquals(older.getId(), response.id()))
                 .assertNext(response -> assertEquals(newer.getId(), response.id()))
                 .verifyComplete();
